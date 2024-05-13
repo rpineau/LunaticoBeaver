@@ -1417,7 +1417,8 @@ int CLunaticoBeaver::isFindHomeComplete(bool &bComplete)
             m_nHomingTries = 1;
             goHome();
         }
-        return ERR_CMDFAILED;
+		else
+	        return ERR_CMDFAILED;
     }
 
     return nErr;
