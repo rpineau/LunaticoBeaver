@@ -42,7 +42,7 @@
 #define RAIN_CHECK_INTERVAL 10
 
 // #define PLUGIN_DEBUG 2
-#define PLUGIN_VERSION      1.51
+#define PLUGIN_VERSION      1.52
 
 /* dome status
  • bit 0: ok moving rot
@@ -181,7 +181,7 @@ protected:
 
     bool            isDomeMoving();
     bool            isDomeAtHome();
-    bool            checkBoundaries(double dGotoAz, double dDomeAz);
+	bool            checkBoundaries(double dTargetAz, double dDomeAz, double dMargin=3.0);
 
     int             parseFields(std::string sResp, std::vector<std::string> &svFields, char cSeparator);
     std::string&    trim(std::string &str, const std::string &filter );

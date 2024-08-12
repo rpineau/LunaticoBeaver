@@ -333,7 +333,7 @@ int CLunaticoBeaver::getDomeAz(double &dDomeAz)
     }
 
 #if defined PLUGIN_DEBUG && PLUGIN_DEBUG >= 2
-    m_sLogFile << "["<<getTimeStamp()<<"]"<< " [getDomeAz] Dome Az  : " << std::fixed << std::setprecision(2) << m_dParkAz << std::endl;
+    m_sLogFile << "["<<getTimeStamp()<<"]"<< " [getDomeAz] Dome Az  : " << std::fixed << std::setprecision(2) << m_dCurrentAzPosition << std::endl;
     m_sLogFile.flush();
 #endif
 
@@ -1152,40 +1152,6 @@ int CLunaticoBeaver::isGoToComplete(bool &bComplete)
     return nErr;
 }
 
-bool CLunaticoBeaver::checkBoundaries(double dGotoAz, double dDomeAz)
-{
-    double highMark;
-    double lowMark;
-    double roundedGotoAz;
-
-#if defined PLUGIN_DEBUG && PLUGIN_DEBUG >= 2
-    m_sLogFile << "["<<getTimeStamp()<<"]"<< " [checkBoundaries]" << std::endl;
-    m_sLogFile.flush();
-#endif
-
-    // we need to test "large" depending on the heading error and movement coasting
-    highMark = ceil(dDomeAz)+2;
-    lowMark = ceil(dDomeAz)-2;
-    roundedGotoAz = ceil(dGotoAz);
-
-    if(lowMark < 0 && highMark>0) { // we're close to 0 degre but above 0
-        if((roundedGotoAz+2) >= 360)
-            roundedGotoAz = (roundedGotoAz+2)-360;
-        if ( (roundedGotoAz > lowMark) && (roundedGotoAz <= highMark)) {
-            return true;
-        }
-    }
-    if ( lowMark > 0 && highMark>360 ) { // we're close to 0 but from the other side
-        if( (roundedGotoAz+360) > lowMark && (roundedGotoAz+360) <= highMark) {
-            return true;
-        }
-    }
-    if (roundedGotoAz > lowMark && roundedGotoAz <= highMark) {
-        return true;
-    }
-
-    return false;
-}
 
 
 int CLunaticoBeaver::isOpenComplete(bool &bComplete)
@@ -1371,6 +1337,7 @@ int CLunaticoBeaver::isUnparkComplete(bool &bComplete)
 int CLunaticoBeaver::isFindHomeComplete(bool &bComplete)
 {
     int nErr = PLUGIN_OK;
+	double dAz;
 
     if(!m_bIsConnected)
         return NOT_CONNECTED;
@@ -1414,15 +1381,56 @@ int CLunaticoBeaver::isFindHomeComplete(bool &bComplete)
         m_bParked = false;
         // so give it another try
         if(m_nHomingTries == 0) {
-            m_nHomingTries = 1;
-            goHome();
+			gotoAzimuth(m_dHomeAz);	// this might work better than another go home
+			m_nHomingTries = 1;
         }
-		else
-	        return ERR_CMDFAILED;
+		else {
+			// check if we're close as apparently the Beaver doesn't go back home if it's "close enough"
+			getDomeAz(dAz);
+			if(checkBoundaries(m_dHomeAz, dAz)) {
+				bComplete = true;
+				if(m_bUnParking)
+					m_bParked = false;
+				m_nHomingTries = 0;
+			}
+			else
+				return ERR_CMDFAILED;
+		}
     }
 
     return nErr;
 }
+
+bool CLunaticoBeaver::checkBoundaries(double dTargetAz, double dDomeAz, double dMargin)
+{
+	double highMark;
+	double lowMark;
+	double roundedGotoAz;
+
+	// we need to test "large" depending on the heading error and movement coasting
+	highMark = ceil(dDomeAz)+dMargin;
+	lowMark = ceil(dDomeAz)-dMargin;
+	roundedGotoAz = ceil(dTargetAz);
+
+	if(lowMark < 0 && highMark > 0) { // we're close to 0 degre but above 0
+		if((roundedGotoAz+2) >= 360)
+			roundedGotoAz = (roundedGotoAz+2)-360;
+		if ( (roundedGotoAz > lowMark) && (roundedGotoAz <= highMark)) {
+			return true;
+		}
+	}
+	if ( lowMark > 0 && highMark>360 ) { // we're close to 0 but from the other side
+		if( (roundedGotoAz+360) > lowMark && (roundedGotoAz+360) <= highMark) {
+			return true;
+		}
+	}
+	if (roundedGotoAz > lowMark && roundedGotoAz <= highMark) {
+		return true;
+	}
+
+	return false;
+}
+
 
 
 int CLunaticoBeaver::isCalibratingDomeComplete(bool &bComplete)
